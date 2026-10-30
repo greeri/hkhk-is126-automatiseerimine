@@ -1,0 +1,12 @@
+schema: "classroom50/repo-config/v1"
+classroom: "is126-automatiseerimine"
+assignment: "labori-seis"
+owner:
+  username: "greeri"
+  id: 92260129
+  accepted_at: "2026-10-30T12:39:12Z"
+source:
+  owner: "hkhk-tk"
+  owner_id: 276084092
+  repo: "is1-starter"
+  branch: "main"
