@@ -1,0 +1,16 @@
+- name: Koolituse seadistus
+  hosts: web01
+  tasks:
+    - name: Kaust on olemas
+      ansible.builtin.file:
+        path: /home/kasutaja/automation-lab
+        state: directory
+        mode: "0750"
+
+    - name: Konfiguratsioonifail on olemas
+      ansible.builtin.copy:
+        dest: /home/kasutaja/automation-lab/training.conf
+        content: |
+          environment=training
+          enabled=true
+        mode: "0640"
