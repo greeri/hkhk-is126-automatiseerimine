@@ -1,0 +1,21 @@
+- name: Haldus
+  hosts: all
+  become: true
+  tasks:
+    - name: Haldurid on olemas
+      ansible.builtin.user:
+        name: "{{ item }}"
+        groups: "{{ admin_grupp }}"
+        append: true
+        shell: /bin/bash
+      loop: "{{ haldurid }}"
+    - name: cron on paigaldatud
+      ansible.builtin.package:
+        name: "{{ cron_pakett }}"
+        state: present
+
+    - name: cron töötab ja käivitub alglaadimisel
+      ansible.builtin.service:
+        name: "{{ cron_teenus }}"
+        state: started
+        enabled: true
