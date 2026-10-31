@@ -1,0 +1,31 @@
+- name: Tööriistad
+  hosts: all
+  become: true
+  tasks:
+    - name: Ubuntu paketiloend on värske
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+      when: ansible_facts['os_family'] == "Debian"
+      tags: paketid
+
+    - name: vim on paigaldatud (Ubuntu)
+      ansible.builtin.package:
+        name: vim
+        state: present
+      when: ansible_facts['os_family'] == "Debian"
+      tags: paketid
+
+    - name: vim on paigaldatud (AlmaLinux)
+      ansible.builtin.package:
+        name: vim-enhanced
+        state: present
+      when: ansible_facts['os_family'] == "RedHat"
+      tags: paketid
+
+    - name: Teade sisselogimisel
+      ansible.builtin.copy:
+        dest: /etc/motd
+        content: "Küsimused: IT-tugi.\n"
+        mode: "0644"
+      tags: motd
