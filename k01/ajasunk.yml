@@ -1,0 +1,15 @@
+- name: Ajasunk
+  hosts: all
+  become: true
+  tasks:
+    
+    - name: chrony on paigaldatud
+      ansible.builtin.package:
+        name: "{{ chrony_pakett }}"
+        state: present
+
+    - name: cron töötab ja käivitub alglaadimisel
+      ansible.builtin.service:
+        name: "{{ chrony_teenus }}"
+        state: started
+        enabled: true

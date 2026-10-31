@@ -14,3 +14,10 @@
           environment=training
           enabled=true
         mode: "0640"
+    
+    - name: Fail on olemas
+      ansible.builtin.copy:
+        dest: /home/kasutaja/automation-lab/README.txt
+        content: |
+          Seda kausta haldab Ansible. Ära muuda käsitsi.
+        mode: "0644"

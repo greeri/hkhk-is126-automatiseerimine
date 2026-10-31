@@ -26,6 +26,6 @@
     - name: Teade sisselogimisel
       ansible.builtin.copy:
         dest: /etc/motd
-        content: "Küsimused: IT-tugi."
+        content: "Seda masinat haldab Ansible.\n"
         mode: "0644"
       tags: motd

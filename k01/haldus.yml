@@ -9,6 +9,7 @@
         append: true
         shell: /bin/bash
       loop: "{{ haldurid }}"
+      
     - name: cron on paigaldatud
       ansible.builtin.package:
         name: "{{ cron_pakett }}"

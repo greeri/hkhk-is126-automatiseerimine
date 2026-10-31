@@ -1,0 +1,12 @@
+ubuntu:
+  hosts:
+    web01:
+    app01:
+    rmq01:
+alma:
+  hosts:
+    mc01:
+    db01:
+all:
+  vars:
+    ansible_user: kasutaja 
