@@ -27,7 +27,7 @@
 
     - name: MariaDB on paigaldatud (Ubuntu)
       ansible.builtin.apt:
-        name: [mariadb-server, python3-pymysql]
+        name: [mariadb-server, python3-PyMySQL]
         state: present
         update_cache: true
       when: ansible_facts['os_family'] == "Debian"
@@ -81,10 +81,10 @@
 
     - name: Rakenduse kasutaja on olemas
       community.mysql.mysql_user:
-        name: labseis
+        name: "{{ labseis_db_name }}"
         host: "%"
         password: "{{ db_password }}"
-        priv: "labseis.*:ALL"
+        priv: "{{ labseis_db_name }}.*:ALL"
         state: present
         login_unix_socket: /var/lib/mysql/mysql.sock
 
@@ -97,7 +97,7 @@
 
     - name: Skeem ja algandmed on laaditud (ainult uude andmebaasi)
       community.mysql.mysql_db:
-        name: labseis
+        name: "{{ labseis_db_name }}"
         state: import
         target: "/root/{{ item }}"
         login_unix_socket: /var/lib/mysql/mysql.sock
@@ -168,7 +168,7 @@
 
     - name: Rakenduse kasutaja on olemas
       community.rabbitmq.rabbitmq_user:
-        user: labseis
+        user: "{{ labseis_mq_user }}"
         password: Jarjekord2026
         update_password: on_create
         vhost: /
@@ -204,13 +204,13 @@
       ansible.builtin.copy:
         dest: /etc/labori-seis/env
         content: |
-          DB_HOST=db01
-          DB_NAME=labseis
-          DB_USER=labseis
+          DB_HOST={{ groups['db'][0] }}
+          DB_NAME={{ labseis_db_name }}
+          DB_USER={{ labseis_db_user }}
           DB_PASSWORD=Labseis2026
-          MEMCACHED_HOST=mc01
-          RABBITMQ_HOST=rmq01
-          RABBITMQ_USER=labseis
+          MEMCACHED_HOST={{ groups['cache'][0] }}
+          RABBITMQ_HOST={{ groups['queue'][0] }}
+          RABBITMQ_USER={{ labseis_mq_user }}
           RABBITMQ_PASSWORD=Jarjekord2026
           TEACHER_TOKEN=opetaja-token-2026
         owner: root
@@ -231,7 +231,7 @@
           [Service]
           EnvironmentFile=/etc/labori-seis/env
           Environment=JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
-          Environment=CATALINA_OPTS=-Xmx512m
+          Environment=CATALINA_OPTS=-Xmx{{ tomcat_heap }}
         mode: "0644"
       notify: Restart tomcat
 
@@ -288,7 +288,7 @@
         dest: /etc/nginx/sites-available/labori-seis
         content: |
           upstream labori_seis {
-              server app01:8080;
+              server {{ nginx_upstream }};
           }
           server {
               listen 80 default_server;
