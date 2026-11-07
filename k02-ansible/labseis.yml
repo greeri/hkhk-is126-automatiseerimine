@@ -120,14 +120,9 @@
         state: present
 
     - name: Memcached kuulab kõigil liidestel
-      ansible.builtin.copy:
+      ansible.builtin.template:
+        src: memcached.j2
         dest: /etc/sysconfig/memcached
-        content: |
-          PORT="11211"
-          USER="memcached"
-          MAXCONN="1024"
-          CACHESIZE="64"
-          OPTIONS="-l 0.0.0.0"
         mode: "0644"
       notify: Restart memcached
 
@@ -225,13 +220,9 @@
         mode: "0755"
 
     - name: Tomcat loeb rakenduse seaded ja kasutab Java 21
-      ansible.builtin.copy:
+      ansible.builtin.template:
+        src: labori-seis-tomcat.conf.j2 
         dest: /etc/systemd/system/tomcat10.service.d/labori-seis.conf
-        content: |
-          [Service]
-          EnvironmentFile=/etc/labori-seis/env
-          Environment=JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
-          Environment=CATALINA_OPTS=-Xmx{{ tomcat_heap }}
         mode: "0644"
       notify: Restart tomcat
 
@@ -284,20 +275,9 @@
         update_cache: true
 
     - name: Labori seisu sait on seadistatud
-      ansible.builtin.copy:
+      ansible.builtin.template:
+        src: labori-seis-nginx.conf.j2
         dest: /etc/nginx/sites-available/labori-seis
-        content: |
-          upstream labori_seis {
-              server {{ nginx_upstream }};
-          }
-          server {
-              listen 80 default_server;
-              server_name _;
-              location / {
-                  proxy_pass http://labori_seis;
-                  proxy_set_header Host $host;
-              }
-          }
         mode: "0644"
       notify: Reload nginx
 
