@@ -10,11 +10,11 @@
             marker: "# {mark} labori-seis"
             block: |
               {% for h in groups['all'] | sort %}
-              {{ hostvars[h].ansible_default_ipv4.address }} {{ h }}
+              {{ hostvars[h].ansible_host }} {{ h }}
               {% endfor %}
 
 - name: Andmebaas
-  hosts: db01
+  hosts: db
   become: true
   vars:
     db_password: Labseis2026
@@ -111,7 +111,7 @@
         state: restarted
 
 - name: Vahemälu
-  hosts: mc01
+  hosts: cache
   become: true
   tasks:
     - name: Memcached on paigaldatud
@@ -151,7 +151,7 @@
         state: restarted
 
 - name: Sõnumijärjekord
-  hosts: rmq01
+  hosts: queue
   become: true
   tasks:
     - name: RabbitMQ on paigaldatud
@@ -183,7 +183,7 @@
         state: absent
 
 - name: Rakendusserver
-  hosts: app01
+  hosts: app
   become: true
   tasks:
     - name: Java 21 ja Tomcat 10 on paigaldatud
@@ -274,7 +274,7 @@
       delay: 5
 
 - name: Veebiserver
-  hosts: web01
+  hosts: web
   become: true
   tasks:
     - name: Nginx on paigaldatud
