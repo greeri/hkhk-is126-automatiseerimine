@@ -4,9 +4,14 @@
   hosts: all
   become: true
   tasks:
-    - name: Masinad tunnevad üksteist nime järgi
-      ansible.builtin.shell: echo "{{ hostvars[item].ansible_default_ipv4.address }} {{ item }}" >> /etc/hosts
-      loop: "{{ groups['all'] }}"
+        - name: Masinad tunnevad üksteist nime järgi
+          ansible.builtin.blockinfile:
+            path: /etc/hosts
+            marker: "# {mark} labori-seis"
+            block: |
+              {% for h in groups['all'] | sort %}
+              {{ hostvars[h].ansible_default_ipv4.address }} {{ h }}
+              {% endfor %}
 
 - name: Andmebaas
   hosts: db01
@@ -134,7 +139,7 @@
 
     - name: Tulemüür lubab vahemälu pordi
       ansible.posix.firewalld:
-        port: 11221/tcp
+        port: 11211/tcp
         permanent: true
         immediate: true
         state: enabled
@@ -211,6 +216,7 @@
         owner: root
         group: tomcat
         mode: "0640"
+      notify: Restart tomcat
 
     - name: Tomcati teenuse lisaseadete kaust on olemas
       ansible.builtin.file:
@@ -227,6 +233,7 @@
           Environment=JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
           Environment=CATALINA_OPTS=-Xmx512m
         mode: "0644"
+      notify: Restart tomcat
 
     - name: Kas juurkontekstis on Tomcati näidisleht?
       ansible.builtin.stat:
@@ -247,8 +254,15 @@
         group: tomcat
         mode: "0644"
 
-    - name: Tomcat taaskäivitatakse, et seaded rakenduksid
-      ansible.builtin.shell: systemctl daemon-reload && systemctl restart tomcat10
+  handlers:
+    - name: Restart tomcat
+      ansible.builtin.systemd_service:
+        name: tomcat10
+        state: restarted
+        daemon_reload: true
+
+    - name: Muudatused rakenduvad enne kontrolli
+      ansible.builtin.meta: flush_handlers
 
     - name: Rakendus vastab
       ansible.builtin.uri:
