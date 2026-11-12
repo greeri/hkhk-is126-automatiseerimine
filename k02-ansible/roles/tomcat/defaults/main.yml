@@ -1,0 +1,5 @@
+tomcat_heap: 256m
+tomcat_webapps: /var/lib/tomcat10/webapps
+# WAR kursuse starteri release'ist. Kui tomcat_war_url on tühi, kopeeritakse fail tomcat_war_src control node'ist.
+tomcat_war_url: https://github.com/hkhk-tk/is1-starter/releases/download/v1.1.0/labori-seis.war
+tomcat_war_src: "{{ playbook_dir }}/../labori-seis.war"

@@ -1,0 +1,4 @@
+memcached_port: 11211
+memcached_mem_mb: 64
+# AlmaLinuxi seadete fail (mall on selle vormingus)
+memcached_conf: /etc/sysconfig/memcached

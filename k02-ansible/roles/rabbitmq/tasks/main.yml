@@ -1,0 +1,29 @@
+- name: RabbitMQ on paigaldatud
+  ansible.builtin.apt:
+    name: rabbitmq-server
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: RabbitMQ töötab ja käivitub koos masinaga
+  ansible.builtin.service:
+    name: rabbitmq-server
+    state: started
+    enabled: true
+
+- name: Rakenduse kasutaja on olemas
+  community.rabbitmq.rabbitmq_user:
+    user: "{{ labseis_mq_user }}"
+    password: "{{ labseis_mq_password }}"
+    update_password: on_create
+    vhost: "{{ rabbitmq_vhost }}"
+    configure_priv: ".*"
+    read_priv: ".*"
+    write_priv: ".*"
+    state: present
+  no_log: true
+
+- name: Vaikekasutajat guest ei ole
+  community.rabbitmq.rabbitmq_user:
+    user: guest
+    state: absent

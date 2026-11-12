@@ -1,0 +1,87 @@
+- name: Java 21 ja Tomcat 10 on paigaldatud
+  ansible.builtin.apt:
+    name:
+      - openjdk-21-jre-headless
+      - tomcat10
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Rakenduse seadete kaust on olemas
+  ansible.builtin.file:
+    path: /etc/labori-seis
+    state: directory
+    owner: root
+    group: tomcat
+    mode: "0750"
+
+- name: Rakenduse seaded (paroolid) on failis
+  ansible.builtin.template:
+    src: env.j2
+    dest: /etc/labori-seis/env
+    owner: root
+    group: tomcat
+    mode: "0640"
+  notify: Restart tomcat
+  no_log: true
+
+- name: Tomcati teenuse lisaseadete kaust on olemas
+  ansible.builtin.file:
+    path: /etc/systemd/system/tomcat10.service.d
+    state: directory
+    mode: "0755"
+
+- name: Tomcat loeb rakenduse seaded ja kasutab Java 21
+  ansible.builtin.template:
+    src: labori-seis.conf.j2
+    dest: /etc/systemd/system/tomcat10.service.d/labori-seis.conf
+    mode: "0644"
+  notify: Restart tomcat
+
+- name: Kas juurkontekstis on Tomcati näidisleht?
+  ansible.builtin.stat:
+    path: "{{ tomcat_webapps }}/ROOT/index.html"
+  register: tomcat_naidis
+
+- name: Näidislehe kaust on eemaldatud
+  ansible.builtin.file:
+    path: "{{ tomcat_webapps }}/ROOT"
+    state: absent
+  when: tomcat_naidis.stat.exists
+
+- name: Rakendus (WAR) on alla laaditud
+  ansible.builtin.get_url:
+    url: "{{ tomcat_war_url }}"
+    dest: "{{ tomcat_webapps }}/ROOT.war"
+    owner: tomcat
+    group: tomcat
+    mode: "0644"
+  when: tomcat_war_url | length > 0
+
+- name: Rakendus (WAR) on kopeeritud control node'ist
+  ansible.builtin.copy:
+    src: "{{ tomcat_war_src }}"
+    dest: "{{ tomcat_webapps }}/ROOT.war"
+    owner: tomcat
+    group: tomcat
+    mode: "0644"
+  when: tomcat_war_url | length == 0
+
+- name: Tomcat töötab ja käivitub koos masinaga
+  ansible.builtin.service:
+    name: tomcat10
+    state: started
+    enabled: true
+
+- name: Muudatused rakenduvad enne kontrolli
+  ansible.builtin.meta: flush_handlers
+
+- name: Rakendus vastab app01-s
+  ansible.builtin.uri:
+    url: http://localhost:8080/health/live
+    status_code: 200
+  register: tomcat_live
+  check_mode: false
+  until: tomcat_live.status == 200
+  retries: 40
+  delay: 5

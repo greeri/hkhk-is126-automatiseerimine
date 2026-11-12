@@ -1,0 +1,11 @@
+- name: Masinad tunnevad üksteist nime järgi
+  ansible.builtin.blockinfile:
+    path: /etc/hosts
+    marker: "# {mark} labori-seis"
+    block: "{{ lookup('ansible.builtin.template', 'hosts.j2') }}"
+
+- name: Teade sisselogimisel
+  ansible.builtin.copy:
+    dest: /etc/motd
+    content: "{{ common_motd }}\n"
+    mode: "0644"

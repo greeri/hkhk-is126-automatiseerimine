@@ -1,0 +1,54 @@
+- name: Kõik masinad
+  hosts: all
+  become: true
+  roles:
+    - common
+
+- name: Andmebaas
+  hosts: db
+  become: true
+  roles:
+    - mariadb
+
+- name: Vahemälu
+  hosts: cache
+  become: true
+  roles:
+    - memcached
+
+- name: Sõnumijärjekord
+  hosts: queue
+  become: true
+  roles:
+    - rabbitmq
+
+- name: Rakendusserver
+  hosts: app
+  become: true
+  roles:
+    - tomcat
+
+- name: Veebiserver
+  hosts: web
+  become: true
+  roles:
+    - nginx
+
+- name: Labori seis vastab
+  hosts: web
+  gather_facts: false
+  tasks:
+    - name: Rakendus ja selle sõltuvused töötavad web01 kaudu
+      ansible.builtin.uri:
+        url: http://localhost/health
+        status_code: 200
+        return_content: true
+      register: health
+      check_mode: false
+      until:
+        - health.status | default(-1) == 200
+        - (health.json | default({})).get('db', '') == 'UP'
+        - (health.json | default({})).get('queue', '') == 'UP'
+        - (health.json | default({})).get('cache', '') == 'UP'
+      retries: 30
+      delay: 5
