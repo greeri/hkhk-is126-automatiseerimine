@@ -1,0 +1,55 @@
+- name: MariaDB ja Pythoni teek on paigaldatud
+  ansible.builtin.package:
+    name: "{{ mariadb_paketid }}"
+    state: present
+
+- name: MariaDB kuulab kõigil liidestel
+  ansible.builtin.template:
+    src: 60-labseis.cnf.j2
+    dest: "{{ mariadb_conf_dir }}/60-labseis.cnf"
+    mode: "0644"
+  notify: Restart mariadb
+
+- name: MariaDB töötab ja käivitub koos masinaga
+  ansible.builtin.service:
+    name: mariadb
+    state: started
+    enabled: true
+
+- name: Tulemüür lubab andmebaasi pordi
+  ansible.posix.firewalld:
+    port: "{{ mariadb_port }}/tcp"
+    permanent: true
+    immediate: true
+    state: enabled
+  when: ansible_facts['os_family'] == "RedHat"
+
+- name: Muudatused rakenduvad enne andmebaasi seadistamist
+  ansible.builtin.meta: flush_handlers
+
+- name: Andmebaas on olemas
+  community.mysql.mysql_db:
+    name: "{{ labseis_db_name }}"
+    encoding: utf8mb4
+    state: present
+    login_unix_socket: "{{ mariadb_socket }}"
+  notify: Load schema
+
+- name: Rakenduse kasutaja on olemas
+  community.mysql.mysql_user:
+    name: "{{ labseis_db_user }}"
+    host: "%"
+    password: "{{ labseis_db_password }}"
+    priv: "{{ labseis_db_name }}.*:ALL"
+    state: present
+    login_unix_socket: "{{ mariadb_socket }}"
+  no_log: true
+
+- name: Skeem ja algandmed on kopeeritud
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../db/{{ item }}"
+    dest: "/root/{{ item }}"
+    mode: "0600"
+  loop:
+    - schema.sql
+    - seed.sql

@@ -1,0 +1,7 @@
+labseis_db_name: labseis
+labseis_db_user: labseis
+labseis_mq_user: labseis
+
+labseis_db_password: "{{ vault_db_password }}"
+labseis_mq_password: "{{ vault_rabbitmq_password }}"
+labseis_teacher_token: "{{ vault_teacher_token }}"

@@ -1,0 +1,32 @@
+- name: Nginx on paigaldatud
+  ansible.builtin.apt:
+    name: nginx
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Labori seisu sait on seadistatud
+  ansible.builtin.template:
+    src: labori-seis.conf.j2
+    dest: /etc/nginx/sites-available/labori-seis
+    mode: "0644"
+  notify: Reload nginx
+
+- name: Labori seisu sait on sisse lülitatud
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/labori-seis
+    dest: /etc/nginx/sites-enabled/labori-seis
+    state: link
+  notify: Reload nginx
+
+- name: Vaikesait on välja lülitatud
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Reload nginx
+
+- name: Nginx töötab ja käivitub koos masinaga
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true

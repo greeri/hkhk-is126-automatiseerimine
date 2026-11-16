@@ -1,0 +1,2 @@
+nginx_upstream: app01:8080
+common_motd: "web01: veebiserver. Muudatused ainult Ansible'iga."

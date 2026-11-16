@@ -1,0 +1,12 @@
+# {{ ansible_managed }}
+upstream labori_seis {
+    server {{ nginx_upstream }};
+}
+server {
+    listen 80 default_server;
+    server_name _;
+    location / {
+        proxy_pass http://labori_seis;
+        proxy_set_header Host $host;
+    }
+}

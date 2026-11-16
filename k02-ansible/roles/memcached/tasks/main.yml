@@ -1,0 +1,25 @@
+- name: Memcached on paigaldatud
+  ansible.builtin.package:
+    name: memcached
+    state: present
+
+- name: Memcached kuulab kõigil liidestel
+  ansible.builtin.template:
+    src: memcached.j2
+    dest: "{{ memcached_conf }}"
+    mode: "0644"
+  notify: Restart memcached
+
+- name: Memcached töötab ja käivitub koos masinaga
+  ansible.builtin.service:
+    name: memcached
+    state: started
+    enabled: true
+
+- name: Tulemüür lubab vahemälu pordi
+  ansible.posix.firewalld:
+    port: "{{ memcached_port }}/tcp"
+    permanent: true
+    immediate: true
+    state: enabled
+  when: ansible_facts['os_family'] == "RedHat"

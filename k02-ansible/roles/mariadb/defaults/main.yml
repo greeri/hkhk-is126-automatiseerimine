@@ -1,0 +1,8 @@
+mariadb_port: 3306
+
+# AlmaLinuxi väärtused. Teises distributsioonis kirjuta need üle grupimuutujatega.
+mariadb_paketid:
+  - mariadb-server
+  - python3-PyMySQL
+mariadb_conf_dir: /etc/my.cnf.d
+mariadb_socket: /var/lib/mysql/mysql.sock

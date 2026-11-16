@@ -1,0 +1,6 @@
+# {{ ansible_managed }}
+PORT="{{ memcached_port }}"
+USER="memcached"
+MAXCONN="1024"
+CACHESIZE="{{ memcached_mem_mb }}"
+OPTIONS="-l 0.0.0.0"
