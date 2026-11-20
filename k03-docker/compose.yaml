@@ -6,19 +6,82 @@ name: labori-seis
 
 services:
   db01:
-    # TODO 4.1: build, image, environment, volumes, healthcheck
+    restart: unless-stopped
+    build:
+      context: ..
+      dockerfile: k03-docker/db/Dockerfile
+      args:
+        HUB: ${HUB:-docker.io/library}
+    image: ${REGISTRY:?}/${OWNER:?}/labori-seis-db:${TAG:-dev}
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?}
+      MARIADB_DATABASE: labseis
+      MARIADB_USER: labseis
+      MARIADB_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - dbdata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      retries: 10
 
-  # mc01:
-  #   TODO 4.2: image, healthcheck
+  mc01:
+    restart: unless-stopped
+    image: ${HUB:-docker.io/library}/memcached:1.6-alpine
+    healthcheck:
+      test: ["CMD-SHELL", "echo stats | nc -w 1 127.0.0.1 11211 | grep -q uptime"]
+      interval: 10s
+      retries: 5
 
-  # rmq01:
-  #   TODO 4.2: image, hostname, environment, ports, volumes, healthcheck
+  rmq01:
+    restart: unless-stopped
+    image: ${HUB:-docker.io/library}/rabbitmq:4.1-management-alpine
+    hostname: rmq01
+    environment:
+      RABBITMQ_DEFAULT_USER: labseis
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?}
+    ports:
+      - "15672:15672"
+    volumes:
+      - rmqdata:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      retries: 10
 
-  # app01:
-  #   TODO 4.3: build, image, environment, depends_on
+  app01:
+    restart: unless-stopped
+    build:
+      context: ..
+      dockerfile: k03-docker/app/Dockerfile
+      args:
+        HUB: ${HUB:-docker.io/library}
+        GIT_SHA: ${TAG:-dev}
+    image: ${APP_IMAGE:-${REGISTRY:?}/${OWNER:?}/labori-seis-app:${TAG:-dev}}
+    environment:
+      DB_PASSWORD: ${DB_PASSWORD:?}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?}
+      TEACHER_TOKEN: ${TEACHER_TOKEN:?}
+    depends_on:
+      db01:
+        condition: service_healthy
+      mc01:
+        condition: service_healthy
+      rmq01:
+        condition: service_healthy
 
-  # web01:
-  #   TODO 4.4: build, image, ports, depends_on
+  web01:
+    restart: unless-stopped
+    build:
+      context: ./web
+      args:
+        HUB: ${HUB:-docker.io/library}
+    image: ${REGISTRY:?}/${OWNER:?}/labori-seis-web:${TAG:-dev}
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      app01:
+        condition: service_healthy
 
 volumes:
   dbdata:
