@@ -1,0 +1,6 @@
+node = "SR630V3-1"
+pool = "is1-perenimi"
+
+vms = {
+  web01 = { vm_id = 4301, distro = "ubuntu", cores = 1, memory = 768, group = "web" }
+}

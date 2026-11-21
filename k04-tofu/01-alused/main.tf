@@ -44,18 +44,18 @@ resource "proxmox_virtual_environment_vm" "test01" {
   }
 
   cpu {
-    cores        = 1
-    type         = "x86-64-v2-AES"  # recommended for modern CPUs
+    cores = 1
+    type  = "x86-64-v2-AES" # recommended for modern CPUs
   }
 
   memory {
-    dedicated = 768 
+    dedicated = 768
   }
 
   agent {
     enabled = true
     timeout = "3m"
-  } 
+  }
 
   initialization {
     # uncomment and specify the datastore for cloud-init disk if default `local-lvm` is not available

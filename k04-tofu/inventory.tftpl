@@ -1,0 +1,10 @@
+# Genereeritud OpenTofuga (k04-tofu/inventory.tf). Ära muuda käsitsi.
+%{ for group, hosts in groups ~}
+[${group}]
+%{ for name, ip in hosts ~}
+${name} ansible_host=${ip}
+%{ endfor ~}
+
+%{ endfor ~}
+[all:vars]
+ansible_user=kasutaja
