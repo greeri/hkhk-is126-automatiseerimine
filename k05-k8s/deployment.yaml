@@ -21,4 +21,15 @@ spec:
           - configMapRef:
               name: tere-seaded
         name: whoami
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 80
+          periodSeconds: 5
+        resources:
+          requests:
+            cpu: 50m
+            memory: 32Mi
+          limits:
+            memory: 64Mi
 status: {}
