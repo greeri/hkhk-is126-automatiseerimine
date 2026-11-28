@@ -1,5 +1,3 @@
-# web01 image (praktikum 2.4): ametlik Nginx ja starteri nginx.conf mallina.
-# See on mall: täida TODO-read. Ehituskontekst on kaust web/.
 ARG HUB=docker.io/library
 FROM ${HUB}/nginx:1.30-alpine
 ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
