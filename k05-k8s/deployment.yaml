@@ -17,5 +17,8 @@ spec:
     spec:
       containers:
       - image: traefik/whoami:v1.11.0
+        envFrom:
+          - configMapRef:
+              name: tere-seaded
         name: whoami
 status: {}
