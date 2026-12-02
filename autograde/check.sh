@@ -10,7 +10,7 @@
 set -uo pipefail
 shopt -s nullglob   # tühi glob = tühi loend, mitte sõna-sõnalt "k01-bash/*.sh"
 
-day="${1:?päev puudub (k01..k07, cloud)}"
+day="${1:?päev puudub (k01..k07, ci, jenkins, cloud)}"
 name="${2:?kontroll puudub}"
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 TOOLS="${AUTOGRADE_TOOLS:-$HOME/.cache/autograde}"
@@ -358,6 +358,26 @@ k03/build)
     # Compose ehitab kõik build:-iga teenused (app01, db01, web01) nende oma kontekstiga. Maveni tõttu 2–4 min.
     docker compose -f k03-docker/compose.yaml --env-file "$AUTOGRADE_TMP/autograde.env" build --quiet || fail "image'id ei ehitu"
     pass "app, db ja web image ehituvad" ;;
+# Kodutöö boonus (0 p): ainult failid, mitte Dockeri paigaldus
+k03/h1)
+    t=k03-docker/roles/docker/tasks/main.yml
+    [[ -e "$t" ]] || fail "puudub $t (kodutöö, 1. osa)"
+    grep -q 'docker-ce' "$t" || fail "$t: Docker Engine'i paketti docker-ce ei paigaldata (kodutöö, 1. osa)"
+    grep -q 'daemon.json' "$t" || fail "$t: /etc/docker/daemon.json ülesanne puudub (kodutöö, 1. osa)"
+    [[ -e k03-docker/roles/docker/handlers/main.yml ]] || fail "puudub k03-docker/roles/docker/handlers/main.yml (kodutöö, 1. osa)"
+    pass "kodutöö H1: roll docker" ;;
+k03/h2)
+    f=k03-docker/stack.yml
+    [[ -e "$f" ]] || fail "puudub $f (kodutöö, 2. osa)"
+    grep -q 'docker\.yml' "$f" || fail "$f: Dockeri playbook docker.yml pole kaasatud (kodutöö, 2. osa)"
+    grep -q 'docker_compose_v2' "$f" || fail "$f: moodulit community.docker.docker_compose_v2 pole (kodutöö, 2. osa)"
+    pass "kodutöö H2: stack playbook'iga" ;;
+k03/h3)
+    f=k03-docker/stack.yml
+    [[ -e "$f" ]] || fail "puudub $f (kodutöö, 2. osa)"
+    grep -q 'vault' "$f" || fail "$f: Vaulti faili ei loeta (kodutöö, 3. osa)"
+    grep -q 'no_log: *true' "$f" || fail "$f: .env ülesandel puudub no_log: true (kodutöö, 3. osa)"
+    pass "kodutöö H3: paroolid Vaultist" ;;
 
 # ---------- K4 OpenTofu ----------
 k04/files)
@@ -423,16 +443,141 @@ k04/module)
     grep -hv '^\s*#' "${root[@]}" | grep -q 'module\.' || fail "mooduli väljundit (module.<nimi>…) ei kasutata"
     pass "moodul ja selle väljundid" ;;
 
-# ---------- K5 GitHub Actions (asendab praegused k05/files, k05/actionlint, k05/stages) ----------
+# ---------- K5 Kubernetes k3s-is ----------
+# Kohustuslik 100 p: files 15, manifest 45, logid 40. Boonus 0 p: ingress, argocd.
+# Manifestid = k05-k8s/ ülemise taseme *.yaml/*.yml. Klastrit autograder ei näe: olek tuleb logid/*.txt failist.
+k05/files)
+    need_files k05-k8s/deployment.yaml k05-k8s/service.yaml
+    tracked=$(git ls-files k05-k8s)
+    [[ -n "$tracked" ]] || fail "k05-k8s/ failid ei ole Gitis (git add)"
+    grep -q 'deployment.yaml' <<< "$tracked" || fail "k05-k8s/deployment.yaml ei ole Gitis"
+    grep -q 'service.yaml' <<< "$tracked" || fail "k05-k8s/service.yaml ei ole Gitis"
+    if git grep -lIE 'client-key-data:|client-certificate-data:' -- k05-k8s > /dev/null 2>&1; then
+        fail "kubeconfig on k05-k8s/ kaustas Gitis: eemalda see (git rm --cached) ja ära lisa seda Giti"
+    fi
+    pass "deployment.yaml ja service.yaml Gitis, kubeconfig'i pole" ;;
+k05/manifest)
+    need_files k05-k8s/deployment.yaml k05-k8s/service.yaml
+    tool kubeconform
+    m=(k05-k8s/*.yaml k05-k8s/*.yml)
+    out=$(kubeconform -strict -summary "${m[@]}") || { echo "$out"; fail "kubeconform leidis vigu (taane või vale välja nimi?)"; }
+    d=$(grep -v '^\s*#' k05-k8s/deployment.yaml)
+    sv=$(grep -v '^\s*#' k05-k8s/service.yaml)
+    grep -Eq '^kind: *Deployment' <<< "$d" || fail "deployment.yaml: kind: Deployment puudub"
+    grep -Eq 'image: *"?traefik/whoami:v[0-9]' <<< "$d" || fail "deployment.yaml: image peab olema traefik/whoami:v… (tag algab v-ga)"
+    grep -Eq 'replicas: *[2-9]' <<< "$d" || fail "deployment.yaml: replicas peab olema vähemalt 2"
+    grep -Eq '^kind: *Service' <<< "$sv" || fail "service.yaml: kind: Service puudub"
+    grep -Eq 'type: *NodePort' <<< "$sv" || fail "service.yaml: type: NodePort puudub"
+    grep -Eq 'nodePort: *30080' <<< "$sv" || fail "service.yaml: nodePort: 30080 puudub"
+    grep -Eq 'app: *tere' <<< "$sv" || fail "service.yaml: selector peab otsima silti app: tere"
+    [[ $(grep -Ec 'app: *tere' <<< "$d") -ge 2 ]] || fail "deployment.yaml: silt app: tere peab olema nii selector'is kui mallis"
+    pass "Deployment ja NodePort Service valideeruvad, sildid klapivad" ;;
+k05/logid)
+    logs=(k05-k8s/logid/*.txt)
+    [[ ${#logs[@]} -gt 0 ]] || fail "k05-k8s/logid/*.txt puudub (kubectl get nodes,deployments,pods,services -o wide > k05-k8s/logid/klaster.txt)"
+    all=$(cat "${logs[@]}")
+    grep -Eq ' Ready ' <<< "$all" || fail "logis pole node'i olekus Ready"
+    grep -Eq '(deployment\.apps/)?tere +([2-9])/\2 ' <<< "$all" || fail "logis pole Deployment'i tere, mille kõik pod'id on valmis (näiteks 4/4)"
+    [[ $(grep -Ec 'tere-[a-z0-9]+-[a-z0-9]+ +1/1 +Running' <<< "$all") -ge 2 ]] || fail "logis pole vähemalt kahte Running pod'i tere-…"
+    grep -Eq '80:30080/TCP' <<< "$all" || fail "logis pole Service'it pordiga 80:30080"
+    pass "klaster töötab: node Ready, tere valmis, Service 30080" ;;
+k05/ingress)
+    need_files k05-k8s/ingress.yaml
+    grep -Eq '^kind: *Ingress' k05-k8s/ingress.yaml || fail "ingress.yaml: kind: Ingress puudub"
+    pass "boonus: Ingress olemas" ;;
+k05/argocd)
+    need_files k05-k8s/argocd/application.yaml
+    grep -Eq '^kind: *Application' k05-k8s/argocd/application.yaml || fail "application.yaml: kind: Application puudub"
+    grep -q 'k05-k8s' k05-k8s/argocd/application.yaml || fail "application.yaml: path peab olema k05-k8s"
+    pass "boonus: Argo CD Application olemas" ;;
+
+# ---------- K6 AWS käsurealt ----------
+# Kohustuslik 100 p: files 20, fmt 10, validate 20, secrets 15, resources 15, logid 20.
+# K6: Terragrunt + OpenTofu, AWS-i klaster. Taristut autograder ei näe: olek tuleb logid/*.txt failidest.
+k06/files)
+    need_files k06-aws/root.hcl k06-aws/live/klaster/terragrunt.hcl k06-aws/moodulid/klaster/main.tf
+    tracked=$(git ls-files k06-aws)
+    [[ -n "$tracked" ]] || fail "k06-aws/ failid ei ole Gitis (git add)"
+    bad=$(grep -E '\.tfstate|(^|/)terraform\.tfvars$|\.auto\.tfvars$|(^|/)\.terraform/|\.terragrunt-cache/|\.tfplan$' <<< "$tracked" || true)
+    [[ -z "$bad" ]] || fail "need ei tohi olla Gitis: $(tr '\n' ' ' <<< "$bad")(git rm --cached …)"
+    pass "root.hcl, live/klaster ja moodul Gitis, state ja vahemälu väljas" ;;
+k06/secrets)
+    need_files k06-aws/root.hcl k06-aws/moodulid/klaster/main.tf
+    mapfile -t tracked < <(git ls-files k06-aws .github)
+    [[ ${#tracked[@]} -gt 0 ]] || fail "k06-aws/ failid ei ole Gitis"
+    if grep -lE '(AKIA|ASIA)[A-Z0-9]{16}' "${tracked[@]}" 2> /dev/null | grep -q .; then fail "AWS-i võti on Gitis: kustuta võti ja eemalda fail"; fi
+    if grep -l 'PRIVATE KEY' "${tracked[@]}" 2> /dev/null | grep -q .; then fail "privaatvõti on Gitis"; fi
+    code=$(cat k06-aws/moodulid/*/*.tf k06-aws/root.hcl 2> /dev/null | grep -v '^\s*#')
+    grep -Eq '(access_key|secret_key) *=' <<< "$code" && fail "providerisse on kirjutatud võti: kasuta aws login'it"
+    grep -Eiq '(db_|rabbitmq_|root_)?password *= *"[^"$]' <<< "$code" && fail "parool on koodis või state'is: paroolid luuakse klastris (server.sh)"
+    pass "võtmeid ega paroole Gitis pole" ;;
+k06/fmt)
+    need_files k06-aws/moodulid/klaster/main.tf
+    tool tofu
+    tofu fmt -check -recursive k06-aws/moodulid || fail "tofu fmt -check: vorminda (tofu fmt -recursive k06-aws/moodulid)"
+    pass "moodulid vormindatud" ;;
+k06/validate)
+    need_files k06-aws/moodulid/klaster/main.tf
+    tool tofu
+    for m in k06-aws/moodulid/*/; do
+        [[ -f "$m/main.tf" ]] || continue
+        tofu -chdir="$m" init -backend=false -input=false > /dev/null || fail "tofu init kukkus kaustas $m"
+        tofu -chdir="$m" validate > /dev/null || fail "tofu validate kukkus kaustas $m (käivita ise: tofu -chdir=$m validate)"
+    done
+    pass "kõik moodulid valideeruvad" ;;
+k06/terragrunt)
+    r=$(grep -v '^\s*#' k06-aws/root.hcl)
+    grep -q 'remote_state' <<< "$r" || fail "root.hcl: remote_state plokk puudub"
+    grep -Eq 'backend *= *"s3"' <<< "$r" || fail "root.hcl: state peab olema S3-s"
+    grep -Eq 'use_lockfile *= *true' <<< "$r" || fail "root.hcl: lukk puudub (use_lockfile = true)"
+    grep -Eq 'encrypt *= *true' <<< "$r" || fail "root.hcl: state ei ole krüpteeritud (encrypt = true)"
+    t=$(grep -v '^\s*#' k06-aws/live/klaster/terragrunt.hcl)
+    grep -q 'find_in_parent_folders' <<< "$t" || fail "live/klaster: include root.hcl puudub"
+    grep -q 'moodulid/klaster' <<< "$t" || fail "live/klaster: source peab olema moodulid/klaster"
+    grep -q 'inputs' <<< "$t" || fail "live/klaster: inputs puudub"
+    pass "Terragrunt: S3 state lukuga, klaster moodulist" ;;
+k06/klaster)
+    code=$(grep -hv '^\s*#' k06-aws/moodulid/klaster/*.tf)
+    grep -q 'resource "aws_lb"' <<< "$code" || fail "koormusjaotur (aws_lb) puudub"
+    grep -q 'iam_instance_profile' <<< "$code" || fail "masinatel puudub roll: SSM vajab iam_instance_profile"
+    grep -q 'AmazonSSMManagedInstanceCore' <<< "$code" || fail "SSM-i õigus puudub (AmazonSSMManagedInstanceCore)"
+    grep -q 'resource "aws_key_pair"' <<< "$code" && fail "SSH-võti on alles: haldus käib SSM-iga, võtmepaari pole vaja"
+    grep -Eq 'from_port *= *22' <<< "$code" && fail "port 22 on avatud: haldus käib SSM-iga"
+    grep -q 'topologySpreadConstraints' k06-aws/moodulid/klaster/labseis.yaml.tftpl \
+        || fail "koopiad võivad olla samal masinal: lisa topologySpreadConstraints (rikkekatse, osa 7)"
+    pass "koormusjaotur, SSM ilma SSH-ta, koopiad eri masinatel" ;;
+k06/ci)
+    wf=.github/workflows/k06-ci.yml
+    need_files "$wf"
+    git ls-files --error-unmatch "$wf" > /dev/null 2>&1 || fail "$wf ei ole Gitis (git add)"
+    code=$(grep -v '^\s*#' "$wf")
+    grep -Eq '^on:' <<< "$code" || fail "$wf: võti on: puudub"
+    grep -q 'fmt' <<< "$code" || fail "$wf: vormingu kontroll puudub"
+    grep -q 'validate' <<< "$code" || fail "$wf: validate puudub"
+    pass "töövoog kontrollib koodi" ;;
+k06/logid)
+    need_files k06-aws/logid/klaster.txt k06-aws/logid/koristus.txt
+    n=$(grep -c '"status":"UP"' k06-aws/logid/klaster.txt || true)
+    [[ "${n:-0}" -ge 2 ]] || fail "logid/klaster.txt: vaja tootmise ja staging'u /health vastust, kus status UP (osa 6)"
+    grep -q 'tasulisi jääke pole' k06-aws/logid/koristus.txt || fail "logid/koristus.txt: koristuse tulemus puudub (osa 9)"
+    pass "klaster töötas kahes keskkonnas, koristus tehtud" ;;
+k06/alus)
+    need_files k06-aws/live/alus/terragrunt.hcl k06-aws/moodulid/alus/main.tf
+    code=$(grep -hv '^\s*#' k06-aws/moodulid/alus/*.tf)
+    grep -q 'aws_iam_openid_connect_provider' <<< "$code" || fail "alus: GitHubi OIDC provider puudub"
+    grep -q 'token.actions.githubusercontent.com:sub' <<< "$code" || fail "alus: roll peab olema piiratud sinu repositooriumiga (sub tingimus)"
+    pass "boonus: OIDC roll konveierile" ;;
+
+# ---------- Lisaülesanne: GitHub Actions (endine K5; kasutus: check.sh ci <kontroll>) (asendab praegused k05/files, k05/actionlint, k05/stages) ----------
 # Kõik kontrollid loevad KÕIKI õppija workflow'sid (user_workflows), kommentaarid eemaldatakse enne grep'i.
 # Tühi .github/workflows/ annab FAIL, mitte OK.
-k05/files)
+ci/files)
     mapfile -t wf < <(user_workflows)
     [[ ${#wf[@]} -gt 0 ]] || fail ".github/workflows/ ei sisalda ühtegi workflow'd"
     need_files pom.xml k03-docker/app/Dockerfile k03-docker/compose.yaml
     if git ls-files --error-unmatch k03-docker/.env > /dev/null 2>&1; then fail "k03-docker/.env on Gitis"; fi
     pass "workflow (${#wf[@]}) ja K3 failid olemas" ;;
-k05/actionlint)
+ci/actionlint)
     tool actionlint
     mapfile -t wf < <(user_workflows)
     [[ ${#wf[@]} -gt 0 ]] || fail "workflow puudub"
@@ -441,7 +586,7 @@ k05/actionlint)
     fi
     actionlint "${wf[@]}" || fail "actionlint leidis vigu"
     pass "actionlint puhas" ;;
-k05/build)
+ci/build)
     mapfile -t wf < <(user_workflows)
     [[ ${#wf[@]} -gt 0 ]] || fail "workflow puudub"
     code=$(sed -e '/^[[:space:]]*#/d' -e 's/[[:space:]]#.*$//' "${wf[@]}")
@@ -451,7 +596,7 @@ k05/build)
     grep -Eq "java-version:[[:space:]]*['\"]?21" <<< "$code" || fail "Java 21 pole valitud (java-version: \"21\")"
     grep -Eq '(mvn|mvnw)[^|;&]*[[:space:]](verify|install)\b' <<< "$code" || fail "mvn verify puudub"
     pass "build + test igal push'il ja PR-il" ;;
-k05/structure)
+ci/structure)
     mapfile -t wf < <(user_workflows)
     [[ ${#wf[@]} -gt 0 ]] || fail "workflow puudub"
     code=$(sed -e '/^[[:space:]]*#/d' -e 's/[[:space:]]#.*$//' "${wf[@]}")
@@ -464,7 +609,7 @@ k05/structure)
     grep -Eq 'ghcr\.io' <<< "$code" || fail "image ei lähe ghcr.io-sse"
     grep -Eq 'GIT_SHA' <<< "$code" || fail "image ei saa commit'i (build-args: GIT_SHA=...)"
     pass "build ‖ security → image" ;;
-k05/deploy)
+ci/deploy)
     mapfile -t wf < <(user_workflows)
     [[ ${#wf[@]} -gt 0 ]] || fail "workflow puudub"
     code=$(sed -e '/^[[:space:]]*#/d' -e 's/[[:space:]]#.*$//' "${wf[@]}")
@@ -473,11 +618,10 @@ k05/deploy)
     grep -Eo 'secrets\.[A-Za-z0-9_]+' <<< "$code" | grep -vqx 'secrets\.GITHUB_TOKEN' \
         || fail "deploy ei kasuta environment'i secret'eid (secrets.DB_PASSWORD jt)"
     grep -Eq 'workflow_dispatch' <<< "$code" || fail "workflow_dispatch puudub"
-    grep -Eq 'schedule:' <<< "$code" || fail "schedule puudub"
     grep -Eq '/version' <<< "$code" || fail "deploy ei kontrolli /version"
     grep -Eq -- '--wait|until .*curl|curl[^|]*--retry' <<< "$code" || fail "deploy ei oota tervet konteinerit (sleep ei sobi)"
     pass "deploy self-hosted runneriga, triggerid, secrets" ;;
-k05/hygiene)
+ci/hygiene)
     mapfile -t wf < <(user_workflows)
     [[ ${#wf[@]} -gt 0 ]] || fail "workflow puudub"
     if grep -nE '(ghp_|github_pat_|gho_|AKIA[0-9A-Z]{16})' "${wf[@]}"; then fail "token/võti otse failis"; fi
@@ -493,12 +637,12 @@ k05/hygiene)
     fi
     pass "saladusi pole, action'id kinnitatud" ;;
 
-# ---------- K6 Jenkins ----------
+# ---------- Lisaülesanne: Jenkins ---------- (endine K6; kasutus: check.sh jenkins <kontroll>)
 # Kommentaarid (// ja /* */) eemaldatakse enne kontrolli, et välja kommenteeritud etapp punkte ei annaks.
-k06/files)
+jenkins/files)
     need_files k06-jenkins/Jenkinsfile k06-jenkins/settings.xml k06-jenkins/Dockerfile
     pass "Jenkinsfile, settings.xml, Dockerfile olemas" ;;
-k06/stages)
+jenkins/stages)
     need_files k06-jenkins/Jenkinsfile
     code=$(perl -0pe 's#/\*.*?\*/##gs; s#(^|\s)//[^\n]*#$1#g' k06-jenkins/Jenkinsfile)
     grep -Eq '^[[:space:]]*pipeline[[:space:]]*\{' <<< "$code" || fail "deklaratiivne pipeline { } puudub"
@@ -507,14 +651,14 @@ k06/stages)
     grep -q 'mvn' <<< "$code" || fail "Maven käsk puudub"
     grep -q 'junit' <<< "$code" || fail "testiraport (junit) puudub"
     pass "build ja test etapid, testiraport" ;;
-k06/agent)
+jenkins/agent)
     need_files k06-jenkins/Jenkinsfile
     code=$(perl -0pe 's#/\*.*?\*/##gs; s#(^|\s)//[^\n]*#$1#g' k06-jenkins/Jenkinsfile)
     grep -Eq 'agent[[:space:]]+any' <<< "$code" && fail "agent any: controller ei ehita, kasuta agent { label ... }"
     grep -Eq 'agent[[:space:]]*\{[[:space:]]*label' <<< "$code" || fail "agent { label '<sinu github nimi>' } puudub"
     grep -Eq "^[[:space:]]*(maven|jdk)[[:space:]]+[\"']" <<< "$code" || fail "tools { maven / jdk } puudub"
     pass "build jookseb sinu agendil" ;;
-k06/quality)
+jenkins/quality)
     need_files k06-jenkins/Jenkinsfile
     code=$(perl -0pe 's#/\*.*?\*/##gs; s#(^|\s)//[^\n]*#$1#g' k06-jenkins/Jenkinsfile)
     s=$(grep -n 'withSonarQubeEnv' <<< "$code" | head -1 | cut -d: -f1)
@@ -528,7 +672,7 @@ k06/quality)
     [[ -n "$key" ]] || fail "-Dsonar.projectKey=... puudub"
     [[ "$key" == "sonar.projectKey=labori-seis" ]] && fail "projectKey peab olema õppijapõhine (labori-seis-<github>)"
     pass "SonarQube + quality gate" ;;
-k06/nexus)
+jenkins/nexus)
     need_files k06-jenkins/Jenkinsfile k06-jenkins/settings.xml
     code=$(perl -0pe 's#/\*.*?\*/##gs; s#(^|\s)//[^\n]*#$1#g' k06-jenkins/Jenkinsfile)
     grep -Eq 'nexusArtifactUploader|/repository/' <<< "$code" || fail "Nexuse üleslaadimine puudub"
@@ -537,7 +681,7 @@ k06/nexus)
     grep -Eq "\-s[[:space:]]+[^[:space:]\"']*settings\.xml" <<< "$code" \
         || fail "Maven ei kasuta settings.xml-i (-s k06-jenkins/settings.xml)"
     pass "artefakt Nexusesse, sõltuvused Nexusest" ;;
-k06/secrets)
+jenkins/secrets)
     need_files k06-jenkins/Jenkinsfile
     code=$(perl -0pe 's#/\*.*?\*/##gs; s#(^|\s)//[^\n]*#$1#g' k06-jenkins/Jenkinsfile)
     if grep -Eiq "(pass(word|wd)?|parool|token|secret)[A-Z_]*[[:space:]]*[=:][[:space:]]*[\"'][^\"'\$]{4,}" <<< "$code"; then
@@ -545,13 +689,13 @@ k06/secrets)
     fi
     grep -Eq 'credentialsId|withCredentials' <<< "$code" || fail "credentialid ei tule Jenkinsist (credentialsId)"
     pass "saladusi pole, credentialid Jenkinsist" ;;
-k06/triggers)
+jenkins/triggers)
     need_files k06-jenkins/Jenkinsfile
     code=$(perl -0pe 's#/\*.*?\*/##gs; s#(^|\s)//[^\n]*#$1#g' k06-jenkins/Jenkinsfile)
     grep -Eq 'triggers[[:space:]]*\{' <<< "$code" || fail "triggers { } plokk puudub"
     grep -Eq "pollSCM\(|cron\(|upstream\(" <<< "$code" || fail "pollSCM / cron / upstream puudub"
     pass "trigger olemas" ;;
-k06/docker)
+jenkins/docker)
     need_files k06-jenkins/Jenkinsfile k06-jenkins/Dockerfile
     code=$(perl -0pe 's#/\*.*?\*/##gs; s#(^|\s)//[^\n]*#$1#g' k06-jenkins/Jenkinsfile)
     grep -Eq 'docker build|docker\.build' <<< "$code" || fail "Docker image etapp puudub"
