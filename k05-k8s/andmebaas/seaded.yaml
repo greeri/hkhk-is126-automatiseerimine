@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: andmebaas-saladus
+stringData:
+  POSTGRES_PASSWORD: "PassWood1432"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: andmebaas-seaded
+data:
+  POSTGRES_USER: "tere"
+  POSTGRES_DB: "tere"
+  POSTGRES_HOST: "andmebaas"
