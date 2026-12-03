@@ -1,0 +1,32 @@
+NAME           STATUS   ROLES           AGE    VERSION        INTERNAL-IP      EXTERNAL-IP   OS-IMAGE             KERNEL-VERSION              CONTAINER-RUNTIME
+node/control   Ready    control-plane   5d8h   v1.36.6+k3s1   192.168.125.66   <none>        Ubuntu 24.04.3 LTS   6.8.0-149-generic (amd64)   containerd://2.3.7-k3s1.36
+
+NAME                        READY   UP-TO-DATE   AVAILABLE   AGE     CONTAINERS   IMAGES                   SELECTOR
+deployment.apps/adminer     1/1     1            1           7m11s   adminer      adminer:4                app=adminer
+deployment.apps/andmebaas   1/1     1            1           73m     postgres     postgres:16-alpine       app=andmebaas
+deployment.apps/tere        4/4     4            4           5d7h    whoami       traefik/whoami:v1.12.0   app=tere
+
+NAME                             READY   STATUS    RESTARTS   AGE     IP           NODE      NOMINATED NODE   READINESS GATES
+pod/adminer-5c6cdb67b4-8hn2n     1/1     Running   0          7m11s   10.42.0.48   control   <none>           <none>
+pod/andmebaas-5f86888457-7hm2b   1/1     Running   0          8m36s   10.42.0.47   control   <none>           <none>
+pod/tere-6d5c5bc68d-kcjq4        1/1     Running   0          5d5h    10.42.0.42   control   <none>           <none>
+pod/tere-6d5c5bc68d-kwrvt        1/1     Running   0          5d5h    10.42.0.39   control   <none>           <none>
+pod/tere-6d5c5bc68d-q4bhs        1/1     Running   0          5d5h    10.42.0.36   control   <none>           <none>
+pod/tere-6d5c5bc68d-xwksx        1/1     Running   0          5d5h    10.42.0.38   control   <none>           <none>
+
+NAME                 TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)          AGE     SELECTOR
+service/adminer      NodePort    10.43.17.250   <none>        8080:30081/TCP   7m11s   app=adminer
+service/andmebaas    ClusterIP   10.43.66.174   <none>        5432/TCP         73m     app=andmebaas
+service/kubernetes   ClusterIP   10.43.0.1      <none>        443/TCP          5d8h    <none>
+service/tere         NodePort    10.43.195.14   <none>        80:30080/TCP     5d6h    app=tere
+
+NAME                             CLASS     HOSTS        ADDRESS          PORTS   AGE
+ingress.networking.k8s.io/tere   traefik   tere.local   192.168.125.66   80      5d6h
+
+NAME                         DATA   AGE
+configmap/andmebaas-seaded   3      76m
+configmap/kube-root-ca.crt   1      5d8h
+configmap/tere-seaded        1      5d6h
+
+NAME                                     STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE   VOLUMEMODE
+persistentvolumeclaim/andmebaas-andmed   Bound    pvc-e229a87b-6bff-4478-b574-d0acfd4a976f   1Gi        RWO            local-path     <unset>                 15m   Filesystem
