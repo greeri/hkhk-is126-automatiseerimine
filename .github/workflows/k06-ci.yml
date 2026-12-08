@@ -26,3 +26,12 @@ jobs:
             tofu -chdir=$m init -backend=false -input=false
             tofu -chdir=$m validate
           done
+  skann:
+    needs: tofu
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Paigalda Checkov
+        run: pipx install checkov==3.4.3
+      - name: Checkov
+        run: checkov -d k06-aws --framework terraform --compact --quiet
