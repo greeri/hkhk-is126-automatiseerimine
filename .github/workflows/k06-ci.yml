@@ -12,7 +12,7 @@ jobs:
     steps:
       - name: Chuck Norris
         run: curl -sf https://api.chucknorris.io/jokes/random | jq -r .value
-    tofu:
+  tofu:
     needs: nali
     runs-on: ubuntu-latest
     steps:
