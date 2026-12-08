@@ -1,0 +1,2 @@
+tootmine: {"status":"UP","db":"UP","queue":"UP","cache":"UP"}
+staging: {"status":"UP","db":"UP","queue":"UP","cache":"UP"}

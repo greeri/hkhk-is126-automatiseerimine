@@ -1,0 +1,15 @@
+framework: terraform
+compact: true
+quiet: true
+skip-check:
+  - CKV_AWS_23    # turvagrupi reeglite kirjeldus: nimed ütlevad sama
+  - CKV_AWS_126   # detailne monitooring maksab lisaraha
+  - CKV_AWS_135   # EBS-optimeeritud: t3 masinatel vaikimisi sees
+  - CKV_AWS_2     # HTTPS: laboris pole domeeni ega sertifikaati
+  - CKV_AWS_378   # sama: HTTP sihtgrupp
+  - CKV_AWS_103   # TLS 1.2: HTTPS-i pole
+  - CKV2_AWS_20   # HTTP → HTTPS suunamine: HTTPS-i pole
+  - CKV_AWS_131   # vigaste päiste eemaldamine: laboris ei rakendata
+  - CKV_AWS_91    # koormusjaoturi logid: S3 bucket maksaks lisaks
+  - CKV_AWS_150   # kustutamiskaitse: labor kustutatakse iga kord
+  - CKV2_AWS_28   # WAF maksab lisaraha
