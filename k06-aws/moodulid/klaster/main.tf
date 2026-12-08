@@ -155,6 +155,14 @@ resource "aws_instance" "server" {
     headlamp   = file("${path.module}/headlamp.yaml")
   })
 
+  root_block_device {
+    encrypted = true
+  }
+
+  metadata_options {
+    http_tokens = "required"
+  }
+
   tags = {
     Name = "k06-server"
   }
@@ -171,6 +179,14 @@ resource "aws_instance" "too" {
     token  = random_password.k3s.result
     server = aws_instance.server.private_ip
   })
+
+  root_block_device {
+    encrypted = true
+  }
+
+  metadata_options {
+    http_tokens = "required"
+  }
 
   tags = {
     Name = "k06-${each.key}"

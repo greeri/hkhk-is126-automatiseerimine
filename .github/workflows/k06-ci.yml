@@ -34,4 +34,4 @@ jobs:
       - name: Paigalda Checkov
         run: pipx install checkov==3.4.3
       - name: Checkov
-        run: checkov -d k06-aws --framework terraform --compact --quiet
+        run: checkov -d k06-aws --config-file k06-aws/.checkov.yaml
