@@ -12,3 +12,17 @@ jobs:
     steps:
       - name: Chuck Norris
         run: curl -sf https://api.chucknorris.io/jokes/random | jq -r .value
+    tofu:
+    needs: nali
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: opentofu/setup-opentofu@v1
+      - name: Vorming
+        run: tofu fmt -check -recursive k06-aws/moodulid
+      - name: Validate
+        run: |
+          for m in k06-aws/moodulid/*/; do
+            tofu -chdir=$m init -backend=false -input=false
+            tofu -chdir=$m validate
+          done
