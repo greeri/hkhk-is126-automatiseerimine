@@ -1,0 +1,6 @@
+Konto: arn:aws:sts::302866579416:assumed-role/AccountFullAccessRole/04485408-d0f1-70eb-fd84-f93a25e67774
+== eu-north-1
+== globaalne
+  INFO   S3 bucket                    k06-state-302866579416
+
+TULEMUS: tasulisi jääke pole (regioonid: eu-north-1 )
