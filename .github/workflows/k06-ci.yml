@@ -1,0 +1,14 @@
+name: K6 CI
+
+on:
+  push:
+    paths:
+      - "k06-aws/**"
+      - ".github/workflows/k06-ci.yml"
+
+jobs:
+  nali:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Chuck Norris
+        run: curl -sf https://api.chucknorris.io/jokes/random | jq -r .value
